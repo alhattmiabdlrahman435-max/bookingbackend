@@ -1,0 +1,253 @@
+openapi: 3.0.3
+info:
+  title: Nazeel Hotel & Booking Platform API
+  description: Enterprise API documentation for the Nazeel booking mobile application and administration dashboard.
+  version: 1.0.0
+  contact:
+    name: Nazeel Engineering Team
+    email: api-support@nazeel.app
+servers:
+  - url: https://api.nazeel.app/v1
+    description: Production API Server
+  - url: http://localhost:8000/api/v1
+    description: Local Development Environment
+
+security:
+  - BearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, name]
+              properties:
+                name:
+                  type: string
+                  example: "عبدالرحمن الحطامي"
+                phone:
+                  type: string
+                  example: "+966500000000"
+                email:
+                  type: string
+                  format: email
+                  example: "guest@example.com"
+      responses:
+        '201':
+          description: User registered successfully
+        '422':
+          description: Validation error
+
+  /auth/otp/send:
+    post:
+      summary: Send WhatsApp OTP for phone verification
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string
+                  example: "+966500000000"
+      responses:
+        '200':
+          description: OTP dispatched successfully
+
+  /auth/otp/verify:
+    post:
+      summary: Verify OTP code and issue Sanctum token
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone:
+                  type: string
+                code:
+                  type: string
+                  example: "123456"
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      access_token:
+                        type: string
+                      refresh_token:
+                        type: string
+                      expires_at:
+                        type: string
+                        format: date-time
+
+  /properties:
+    get:
+      summary: List and filter hotel properties
+      tags: [Properties]
+      security: []
+      parameters:
+        - in: query
+          name: city_id
+          schema:
+            type: string
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of properties
+
+  /properties/{id}:
+    get:
+      summary: Get property details and available amenities
+      tags: [Properties]
+      security: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Property detail object
+        '404':
+          description: Property not found
+
+  /bookings:
+    post:
+      summary: Create a hotel reservation (Idempotent)
+      tags: [Bookings]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          description: Unique UUID to prevent duplicate reservation creation on network retries
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [property_id, room_id, check_in_date, check_out_date]
+              properties:
+                property_id:
+                  type: string
+                  format: uuid
+                room_id:
+                  type: string
+                  format: uuid
+                check_in_date:
+                  type: string
+                  format: date
+                check_out_date:
+                  type: string
+                  format: date
+                adults_count:
+                  type: integer
+                  default: 2
+                special_requests:
+                  type: string
+      responses:
+        '201':
+          description: Booking reserved successfully
+        '409':
+          description: Idempotent operation currently in progress
+
+    get:
+      summary: List current authenticated user bookings
+      tags: [Bookings]
+      responses:
+        '200':
+          description: List of user reservations
+
+  /payments/initiate:
+    post:
+      summary: Initiate payment transaction for a booking (Idempotent)
+      tags: [Payments]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [booking_id, method, payment_data]
+              properties:
+                booking_id:
+                  type: string
+                  format: uuid
+                method:
+                  type: string
+                  enum: [creditcard, applepay, stcpay]
+                payment_data:
+                  type: object
+      responses:
+        '200':
+          description: Payment session initiated
+
+  /webhooks/moyasar:
+    post:
+      summary: Secure payment callback webhook from Moyasar gateway
+      tags: [Webhooks]
+      security: []
+      parameters:
+        - in: header
+          name: X-Moyasar-Secret
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Webhook verified and processed
+        '401':
+          description: Unauthorized webhook call
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

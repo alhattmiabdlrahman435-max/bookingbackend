@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: nazeel-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: false
+      - key: APP_KEY
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: SESSION_DRIVER
+        value: database
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: MEDIA_DISK
+        value: public
+      - key: OTP_DRIVER
+        value: mail
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: MIGRATE_ON_BOOT
+        value: "true"
+      - key: SEED_ON_BOOT
+        value: "true"
+      - key: SEED_ADMIN_PASSWORD
+        generateValue: true

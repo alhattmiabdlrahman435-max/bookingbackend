@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: nazeel-postgres
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-nazeel}
+      POSTGRES_USER: ${DB_USERNAME:-nazeel}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change_me_in_prod}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-nazeel} -d ${DB_DATABASE:-nazeel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - nazeel-network
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nazeel-api
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - storage-public:/var/www/html/storage/app/public
+    env_file:
+      - .env
+    environment:
+      MIGRATE_ON_BOOT: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - nazeel-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: nazeel-redis
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --maxmemory 50mb --maxmemory-policy allkeys-lru
+    networks:
+      - nazeel-network
+    restart: unless-stopped
+
+  queue-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nazeel-queue
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["php artisan queue:work --sleep=3 --tries=3 --max-time=3600"]
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - nazeel-network
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  storage-public:
+
+networks:
+  nazeel-network:
+    driver: bridge
