@@ -5,7 +5,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -30,3 +30,22 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
     })->create();
+
+if ($_SERVER['VERCEL'] ?? $_ENV['VERCEL'] ?? getenv('VERCEL')) {
+    $tmpStorage = '/tmp/storage';
+    foreach ([
+        $tmpStorage,
+        $tmpStorage.'/app/public',
+        $tmpStorage.'/framework/cache/data',
+        $tmpStorage.'/framework/sessions',
+        $tmpStorage.'/framework/views',
+        $tmpStorage.'/logs',
+    ] as $dir) {
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+    }
+    $app->useStoragePath($tmpStorage);
+}
+
+return $app;
