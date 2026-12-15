@@ -249,4 +249,29 @@ class DashboardAdminCrudTest extends TestCase
         $this->assertTrue(request()->isSecure());
         $this->assertSame('203.0.113.42', request()->ip());
     }
+
+    public function test_neon_postgres_connector_appends_endpoint_option_without_breaking_pdo_options(): void
+    {
+        $connector = app('db.connector.pgsql');
+        $this->assertInstanceOf(\App\Database\NeonPostgresConnector::class, $connector);
+
+        $method = new \ReflectionMethod($connector, 'getDsn');
+        $method->setAccessible(true);
+
+        $neonDsn = $method->invoke($connector, [
+            'host' => 'ep-demo-123-pooler.c-10.eu-central-1.aws.neon.tech',
+            'database' => 'neondb',
+            'sslmode' => 'require',
+        ]);
+        $this->assertStringContainsString('options=endpoint=ep-demo-123', $neonDsn);
+
+        $localDsn = $method->invoke($connector, [
+            'host' => '127.0.0.1',
+            'database' => 'nazeel',
+        ]);
+        $this->assertStringNotContainsString('options=endpoint=', $localDsn);
+
+        $sanitized = $connector->getOptions(['options' => 'endpoint=ep-demo-123']);
+        $this->assertIsArray($sanitized);
+    }
 }
