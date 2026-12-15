@@ -5,6 +5,50 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
+$vercelFlag = $_SERVER['VERCEL'] ?? $_ENV['VERCEL'] ?? getenv('VERCEL');
+$isReadOnlyRuntime = ($vercelFlag !== false && $vercelFlag !== '')
+    || ! is_writable(__DIR__.'/cache')
+    || ! is_writable(__DIR__.'/../storage');
+
+if ($isReadOnlyRuntime) {
+    $tmpStorage = '/tmp/storage';
+    $tmpBootstrapCache = '/tmp/bootstrap/cache';
+
+    foreach ([
+        $tmpBootstrapCache,
+        $tmpStorage,
+        $tmpStorage.'/app/public',
+        $tmpStorage.'/framework/cache/data',
+        $tmpStorage.'/framework/sessions',
+        $tmpStorage.'/framework/views',
+        $tmpStorage.'/logs',
+    ] as $dir) {
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+    }
+
+    $cacheEnvOverrides = [
+        'APP_SERVICES_CACHE' => $tmpBootstrapCache.'/services.php',
+        'APP_CONFIG_CACHE' => $tmpBootstrapCache.'/config.php',
+        'APP_ROUTES_CACHE' => $tmpBootstrapCache.'/routes-v7.php',
+        'APP_EVENTS_CACHE' => $tmpBootstrapCache.'/events.php',
+        'VIEW_COMPILED_PATH' => $tmpStorage.'/framework/views',
+    ];
+
+    if (! file_exists(__DIR__.'/cache/packages.php')) {
+        $cacheEnvOverrides['APP_PACKAGES_CACHE'] = $tmpBootstrapCache.'/packages.php';
+    }
+
+    foreach ($cacheEnvOverrides as $key => $value) {
+        if (($_SERVER[$key] ?? $_ENV[$key] ?? getenv($key)) === false || ($_SERVER[$key] ?? $_ENV[$key] ?? '') === '') {
+            $_ENV[$key] = $value;
+            $_SERVER[$key] = $value;
+            putenv("{$key}={$value}");
+        }
+    }
+}
+
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
@@ -31,21 +75,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         );
     })->create();
 
-if ($_SERVER['VERCEL'] ?? $_ENV['VERCEL'] ?? getenv('VERCEL')) {
-    $tmpStorage = '/tmp/storage';
-    foreach ([
-        $tmpStorage,
-        $tmpStorage.'/app/public',
-        $tmpStorage.'/framework/cache/data',
-        $tmpStorage.'/framework/sessions',
-        $tmpStorage.'/framework/views',
-        $tmpStorage.'/logs',
-    ] as $dir) {
-        if (! is_dir($dir)) {
-            @mkdir($dir, 0775, true);
-        }
-    }
-    $app->useStoragePath($tmpStorage);
+if ($isReadOnlyRuntime) {
+    $app->useStoragePath('/tmp/storage');
 }
 
 return $app;
