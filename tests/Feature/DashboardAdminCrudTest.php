@@ -236,4 +236,17 @@ class DashboardAdminCrudTest extends TestCase
                 ],
             ]);
     }
+
+    public function test_trusted_proxy_headers_resolve_client_ip_and_https(): void
+    {
+        $response = $this->withHeaders([
+            'X-Forwarded-For' => '203.0.113.42',
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Host' => 'api.nazeel.test',
+        ])->getJson('/api/v1/health');
+
+        $response->assertStatus(200);
+        $this->assertTrue(request()->isSecure());
+        $this->assertSame('203.0.113.42', request()->ip());
+    }
 }
