@@ -70,6 +70,16 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->report(function (\Throwable $e): void {
+            error_log(sprintf(
+                '[NAZEEL_ERR] %s: %s @ %s:%d',
+                $e::class,
+                mb_substr($e->getMessage(), 0, 400),
+                basename($e->getFile()),
+                $e->getLine()
+            ));
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

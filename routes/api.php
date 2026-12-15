@@ -35,6 +35,15 @@ Route::prefix('v1')->group(function () {
                 'timestamp' => now()->toISOString(),
             ]);
         } catch (\Throwable $e) {
+            error_log(sprintf(
+                '[NAZEEL_HEALTH_ERR] pgsql_ext=%d app_key=%d db_url=%d | %s: %s',
+                extension_loaded('pdo_pgsql') ? 1 : 0,
+                filled(config('app.key')) ? 1 : 0,
+                filled(config('database.connections.pgsql.url')) ? 1 : 0,
+                $e::class,
+                mb_substr($e->getMessage(), 0, 400)
+            ));
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Service dependency unavailable',
